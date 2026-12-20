@@ -773,6 +773,7 @@ function desenharRevisao() {
     if (c.status === "ok" && c.resumo) caixa.append(el("div", { class: "canal-analise", style: `--cor:${CANAIS[cid]?.cor};margin:0 0 14px` }, el("h3", {}, CANAIS[cid]?.nome || cid), el("p", { style: "margin:0;color:var(--tinta-2);max-width:80ch" }, c.resumo)));
     else if (c.status !== "ok") caixa.append(el("p", { class: "nota-sec" }, `⚠️ ${CANAIS[cid]?.nome || cid}: ${c.status === "so_automatica" ? "só as verificações automáticas rodaram (a revisão do Claude falhou)" : c.status === "sem_cota" ? "sem cota do Claude; nova tentativa em 12 horas" : "a revisão não rodou (" + (c.erro || "erro") + ")"}.`));
   }
+  if (pend.length && !D.bot_usuario) caixa.append(el("p", { class: "nota-sec" }, "Para marcar como resolvido, use a aba Relatório da Sala de Comando."));
   if (!pend.length) caixa.append(semDados("Nenhum erro pendente", "Tudo o que foi apontado já está resolvido."));
   pend.forEach(e => caixa.append(cartaoErro(e)));
   const ajustes = Object.entries(rev.canais || {}).flatMap(([cid, c]) => (c.ajustes_sistema || []).map(a => [cid, a]));
@@ -816,8 +817,9 @@ function desenharClaude() {
   caixa.append(el("h3", { style: "font-family:var(--display);margin:24px 0 10px" }, "O seu uso na semana"));
   if (!u || u.status !== "ok") return falhouPasso(caixa, u || {});
   const n = u.numeros, t = n.totais;
+  if (u.so_maquina) caixa.append(el("p", { class: "nota-sec" }, "Consumo das rodadas automáticas na nuvem. O das suas conversas não entra: o claude.ai não mostra esse número."));
   const kpis = el("div", { class: "kpis" });
-  for (const [r, v, d] of [["Conversas", t.conversas, `${fmtData(n.inicio.slice(0, 10))} a ${fmtData(n.fim.slice(0, 10))}`], ["Mensagens suas", t.mensagens_joao, "o que você digitou"],
+  if (!u.so_maquina) for (const [r, v, d] of [["Conversas", t.conversas, `${fmtData(n.inicio.slice(0, 10))} a ${fmtData(n.fim.slice(0, 10))}`], ["Mensagens suas", t.mensagens_joao, "o que você digitou"],
     ["Tokens gerados", t.tokens_gerados, "texto e código escritos pelo Claude"], ["Contexto relido", t.tokens_contexto_relidos, "tokens que o Claude releu a cada resposta"]])
     kpis.append(el("div", { class: "kpi", html: `<div class="t">${r}</div><div class="v">${fmt(v)}</div><div class="d">${d}</div>` }));
   caixa.append(kpis);
@@ -830,13 +832,14 @@ function desenharClaude() {
       <td class="num">${h ? h + " h " : ""}${m} min</td><td class="num">${fmt(c.mensagens_joao)}</td><td class="num">${fmt(c.tokens_gerados)}</td><td class="num">${fmt(c.tokens_contexto_relidos)}</td>
       <td class="num">${fmt(c.contexto_inicial)} → ${fmt(c.contexto_final)} (${fmt(c.contexto_maximo)})</td>` }));
   }
-  tab.append(corpo); caixa.append(el("div", { class: "caixa tabela-envolve", style: "margin-top:14px" }, tab));
+  tab.append(corpo); if (!u.so_maquina) caixa.append(el("div", { class: "caixa tabela-envolve", style: "margin-top:14px" }, tab));
   if (n.maquina?.length) {
     const tm = el("table");
     tm.append(el("thead", { html: `<tr><th>Agente da máquina</th><th class="num">Chamadas</th><th class="num">Tokens gerados</th><th class="num">Contexto relido</th><th class="num">Minutos</th><th class="num">Erros</th></tr>` }));
     const cm = el("tbody"); n.maquina.forEach(a => cm.append(el("tr", { html: `<td>${esc(a.agente)}</td><td class="num">${fmt(a.chamadas)}</td><td class="num">${fmt(a.tokens_gerados)}</td><td class="num">${fmt(a.tokens_contexto_relidos)}</td><td class="num">${fmt(a.minutos, 1)}</td><td class="num">${fmt(a.erros)}</td>` })));
     tm.append(cm); caixa.append(el("h3", { style: "font-family:var(--display);margin:22px 0 8px" }, "Chamadas automáticas da máquina (claude -p)"), el("div", { class: "caixa tabela-envolve" }, tm));
   } else caixa.append(el("p", { class: "nota-sec", style: "margin-top:14px" }, "Chamadas automáticas da máquina: o registro começou em 02/10; os números aparecem a partir da próxima edição."));
+  if (u.so_maquina) return;
   caixa.append(el("h3", { style: "font-family:var(--display);margin:24px 0 10px" }, "Análise dos seus prompts"));
   const a = u.analise;
   if (!a) return caixa.append(semDados("Análise não publicada nesta edição", u.analise_descartada ? "O texto citava números que não existem nos dados e foi descartado pelo verificador." : "Sem análise disponível."));
