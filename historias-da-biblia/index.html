@@ -507,8 +507,8 @@ if (CHECKOUT) document.querySelectorAll("[data-checkout]").forEach(a => a.href =
 // Especial de Natal (João, 24/12/2026). Enquanto NATAL.link estiver vazio, nada muda na página.
 // O relógio conta 15 minutos a partir do primeiro clique em comprar neste navegador e não reinicia ao recarregar.
 // Depois de zerar, ou depois de NATAL.fim, os botões levam direto ao checkout de R$ 19,90.
-// link: a oferta de R$ 14,90 da Hotmart, sem nada depois do código; a marcação de origem entra sozinha.
-const NATAL = { link: "", fim: "2026-12-31T23:59:59-03:00", minutos: 15, origem: "?checkoutMode=10&src=site-historias-natal" };
+// link: a oferta de R$ 14,90 da Hotmart (com o off=); a marcação de origem entra sozinha, com &.
+const NATAL = { link: "https://pay.hotmart.com/L108089912O?off=cjivvp9h", fim: "2026-12-31T23:59:59-03:00", minutos: 15, origem: "&checkoutMode=10&src=site-historias-natal&sck=site-historias-natal" };
 const NATAL_CHAVE = "natal-2026-inicio";
 const natal = document.getElementById("natal");
 function natalInicio() { try { return Number(localStorage.getItem(NATAL_CHAVE)) || 0; } catch (e) { return -1; } }
