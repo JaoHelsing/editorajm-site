@@ -224,6 +224,23 @@ footer .info,footer .legal{display:flex;flex-wrap:wrap;justify-content:center;ga
 footer .legal{margin-top:16px;font-size:14px;opacity:.85}
 @media (max-width:760px){footer .info,footer .legal{flex-direction:column;align-items:center}}
 /* fim do rodapé padrão */
+
+/* Especial de Natal (João, 24/12/2026): R$ 14,90 por 15 minutos a partir da primeira vez que a pessoa clica em comprar */
+.natal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:rgba(8,22,46,.72)}
+.natal[hidden]{display:none}
+.natal-caixa{background:var(--marfim);color:var(--marinho);border-radius:28px;max-width:440px;width:100%;padding:30px 26px 24px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.natal-selo{display:inline-block;background:#c8342b;color:#fff;font-weight:800;font-size:14px;letter-spacing:.08em;border-radius:999px;padding:7px 16px}
+.natal h2{font-family:var(--f-titulo);font-size:28px;line-height:1.15;margin:16px 0 8px}
+.natal-precos{display:flex;align-items:baseline;justify-content:center;gap:14px;margin:12px 0 4px}
+.natal-precos s{font-size:20px;opacity:.6}
+.natal-precos b{font-family:var(--f-titulo);font-size:52px;line-height:1}
+.natal-relogio{display:flex;justify-content:center;gap:10px;margin:16px 0 6px}
+.natal-relogio div{background:var(--marinho);color:var(--amarelo);border-radius:14px;padding:10px 0;width:86px}
+.natal-relogio b{display:block;font-size:38px;line-height:1;font-variant-numeric:tabular-nums}
+.natal-relogio small{font-size:12px;font-weight:700;color:var(--marfim);text-transform:uppercase;letter-spacing:.06em}
+.natal .btn{width:100%;margin-top:16px}
+.natal-miudo{font-size:14px;margin-top:12px;opacity:.85}
+.natal-sair{background:none;border:0;color:var(--marinho);text-decoration:underline;font:inherit;font-size:15px;margin-top:12px;cursor:pointer}
 </style>
 <link rel="stylesheet" href="/comum/topo.css">
 </head>
@@ -455,6 +472,23 @@ footer .legal{margin-top:16px;font-size:14px;opacity:.85}
 </section>
 </main>
 
+<!-- Especial de Natal: só aparece para quem clica em comprar (não é divulgado na página) -->
+<div class="natal" id="natal" role="dialog" aria-modal="true" aria-labelledby="natal-t" hidden>
+  <div class="natal-caixa">
+    <span class="natal-selo">ESPECIAL DE NATAL</span>
+    <h2 id="natal-t">Você ganhou um preço de Natal</h2>
+    <p>Só para quem comprar antes de o relógio zerar:</p>
+    <div class="natal-precos"><s>R$ 19,90</s><b>R$ 14,90</b></div>
+    <div class="natal-relogio" role="timer" aria-label="Tempo que falta para o preço de Natal">
+      <div><b data-natal="m">15</b><small>minutos</small></div>
+      <div><b data-natal="s">00</b><small>segundos</small></div>
+    </div>
+    <a class="btn" href="#" data-natal-comprar>Quero por R$ 14,90</a>
+    <p class="natal-miudo">Quando o relógio zerar, o livro volta para R$ 19,90.</p>
+    <button class="natal-sair" type="button" data-natal-fechar>Agora não</button>
+  </div>
+</div>
+
 <footer>
   <a class="logo" href="/"><svg class="logo-marca" viewBox="0 30 120 76" aria-hidden="true"><g transform="rotate(-10 38 70)"><text x="38" y="92" font-family="Fredoka" font-size="76" font-weight="700" fill="#f7f1e3" text-anchor="middle">J</text></g><g transform="rotate(8 82 66)"><text x="82" y="90" font-family="Fredoka" font-size="66" font-weight="700" fill="#e2574c" text-anchor="middle">M</text></g></svg>Editora</a>
   <div class="info">
@@ -469,6 +503,41 @@ footer .legal{margin-top:16px;font-size:14px;opacity:.85}
 // Link do checkout da Hotmart. Enquanto estiver vazio, os botões levam até a oferta.
 const CHECKOUT = "https://pay.hotmart.com/L108089912O?checkoutMode=10&src=site-historias";
 if (CHECKOUT) document.querySelectorAll("[data-checkout]").forEach(a => a.href = CHECKOUT);
+
+// Especial de Natal (João, 24/12/2026). Enquanto NATAL.link estiver vazio, nada muda na página.
+// O relógio conta 15 minutos a partir do primeiro clique em comprar neste navegador e não reinicia ao recarregar.
+// Depois de zerar, ou depois de NATAL.fim, os botões levam direto ao checkout de R$ 19,90.
+// link: a oferta de R$ 14,90 da Hotmart, sem nada depois do código; a marcação de origem entra sozinha.
+const NATAL = { link: "", fim: "2026-12-31T23:59:59-03:00", minutos: 15, origem: "?checkoutMode=10&src=site-historias-natal" };
+const NATAL_CHAVE = "natal-2026-inicio";
+const natal = document.getElementById("natal");
+function natalInicio() { try { return Number(localStorage.getItem(NATAL_CHAVE)) || 0; } catch (e) { return -1; } }
+function natalFalta() {
+  const ini = natalInicio();
+  if (!ini) return NATAL.minutos * 60;
+  return Math.floor((Math.min(ini + NATAL.minutos * 60000, new Date(NATAL.fim).getTime()) - Date.now()) / 1000);
+}
+function natalValendo() {
+  return NATAL.link && natalInicio() !== -1 && Date.now() < new Date(NATAL.fim).getTime() && natalFalta() > 0;
+}
+let natalTimer = null;
+function natalContar() {
+  const s = natalFalta();
+  if (s <= 0) { clearInterval(natalTimer); natal.hidden = true; return; }
+  natal.querySelector('[data-natal="m"]').textContent = String(Math.floor(s / 60)).padStart(2, "0");
+  natal.querySelector('[data-natal="s"]').textContent = String(s % 60).padStart(2, "0");
+}
+if (NATAL.link) {
+  natal.querySelector("[data-natal-comprar]").href = NATAL.link + NATAL.origem;
+  document.querySelectorAll("[data-checkout]").forEach(a => a.addEventListener("click", ev => {
+    if (!natalValendo()) return;
+    ev.preventDefault();
+    try { if (!natalInicio()) localStorage.setItem(NATAL_CHAVE, String(Date.now())); } catch (e) { location.href = CHECKOUT; return; }
+    natal.hidden = false; natalContar(); clearInterval(natalTimer); natalTimer = setInterval(natalContar, 1000);
+  }));
+  natal.querySelector("[data-natal-fechar]").addEventListener("click", () => { natal.hidden = true; });
+  natal.addEventListener("click", ev => { if (ev.target === natal) natal.hidden = true; });
+}
 
 // Entrada dos blocos ao rolar.
 const io = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => {
